@@ -62,7 +62,6 @@ function bp --description "Copy or append language-specific config boilerplate t
         echo "Error: No configuration directory found at $source_dir"
         return 1
     end
-    set -l apply_files
     function _bp_apply_dir --no-scope-shadowing
         for source_file in $argv[1]/{.,}*
             if test -f $source_file
