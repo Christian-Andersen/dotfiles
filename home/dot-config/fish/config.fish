@@ -318,6 +318,10 @@ function u --description 'Update by automatically checking for different package
         yay -Syu --noconfirm
     else if command -v pacman >/dev/null
         sudo pacman -Syu --noconfirm
+        set -l orphans (pacman -Qtdq)
+        if test -n "$orphans"
+            sudo pacman -Rns --noconfirm $orphans
+        end
     else if command -v apt >/dev/null
         sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y
     end
