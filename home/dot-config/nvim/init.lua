@@ -1826,8 +1826,13 @@ vim.keymap.set("v", "<C-S-Tab>", "<Esc><cmd>bprevious<CR>", { desc = "Previous b
 -- alone: JetBrainsMono Nerd Font is not installed, so Neovim's default chain
 -- (Source Code Pro -> DejaVu Sans Mono -> monospace) applies.
 if vim.g.neovide then
-	vim.keymap.set({ "i", "n", "v", "c" }, "<C-S-v>", "+p", { desc = "Paste from system clipboard" })
-	vim.keymap.set({ "i", "n", "v", "c" }, "<S-Insert>", "+p", { desc = "Paste from system clipboard" })
+	-- Paste from the system clipboard. Normal/visual use the `"+p` put command;
+	-- insert/cmdline need `<C-r>+` to insert the register's contents. Using
+	-- `"+p` there would just type those literal characters instead.
+	for _, key in ipairs({ "<C-S-v>", "<S-Insert>" }) do
+		vim.keymap.set({ "n", "v" }, key, '"+p', { desc = "Paste from system clipboard" })
+		vim.keymap.set({ "i", "c" }, key, "<C-r>+", { desc = "Paste from system clipboard" })
+	end
 	-- Breathing room: padding around the grid plus roomier lines.
 	vim.o.linespace = 4
 	vim.g.neovide_padding_top = 16
