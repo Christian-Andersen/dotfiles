@@ -1826,7 +1826,8 @@ vim.keymap.set("v", "<C-S-Tab>", "<Esc><cmd>bprevious<CR>", { desc = "Previous b
 -- alone: JetBrainsMono Nerd Font is not installed, so Neovim's default chain
 -- (Source Code Pro -> DejaVu Sans Mono -> monospace) applies.
 if vim.g.neovide then
-	vim.keymap.set("i", "<C-v>", "<C-r>+", { desc = "Paste from system clipboard" })
+	vim.keymap.set({ "i", "n", "v", "c" }, "<C-S-v>", "+p", { desc = "Paste from system clipboard" })
+	vim.keymap.set({ "i", "n", "v", "c" }, "<S-Insert>", "+p", { desc = "Paste from system clipboard" })
 	-- Breathing room: padding around the grid plus roomier lines.
 	vim.o.linespace = 4
 	vim.g.neovide_padding_top = 16
