@@ -363,6 +363,7 @@ vim.pack.add({
 	"https://github.com/windwp/nvim-autopairs",
 	"https://github.com/nvim-lualine/lualine.nvim",
 	"https://github.com/folke/todo-comments.nvim",
+	"https://github.com/MagicDuck/grug-far.nvim",
 	-- Indirect dependency of todo-comments' search (:TodoQuickFix).
 	"https://github.com/nvim-lua/plenary.nvim",
 	"https://github.com/MeanderingProgrammer/render-markdown.nvim",
@@ -800,6 +801,14 @@ local snacks_keys = {
 			Snacks.picker.resume()
 		end,
 		desc = "Search [r]esume",
+	},
+	{
+		"<leader>sR",
+		function()
+			require("grug-far").open()
+		end,
+		mode = { "n", "x" },
+		desc = "[R]eplace (grug-far)",
 	},
 	{
 		"<leader>s.",
