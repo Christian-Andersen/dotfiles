@@ -1,4 +1,4 @@
--- Neovim 0.12, vim.pack, everything eager (nothing is lazy-loaded).
+-- Neovim 0.13, vim.pack, everything eager (nothing is lazy-loaded).
 -- Load order matters: leader -> ui2 -> pack.add -> plugin setup. blink before
 -- LSP capabilities, mason before mason-lspconfig, colorscheme before lualine,
 -- dashboard section before snacks.setup(), diagnostic patch before LSP output.
@@ -28,11 +28,12 @@ vim.g.have_nerd_font = true
 
 -- Floating cmdline. targets = "msg" keeps :w output out of the cmdline/pager
 -- window, where <CR> could drop the cursor into it (neovim/neovim#40282).
+-- The cmdline max height and the message timeout are 'messagesopt' items in
+-- 0.13 (maxheight defaults to 50, timeout to 4000).
 require("vim._core.ui2").enable({
 	enable = true,
 	msg = {
 		targets = "msg",
-		cmd = { height = 0.5 },
 		dialog = { height = 0.5 },
 		msg = { height = 0.5 },
 		pager = { height = 0.5 },
@@ -312,7 +313,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight when yanking (copying) text",
 	group = vim.api.nvim_create_augroup("kickstart-highlight-yank", { clear = true }),
 	callback = function()
-		vim.hl.on_yank()
+		vim.hl.hl_op()
 	end,
 })
 
@@ -425,7 +426,8 @@ require("mason-tool-installer").setup({
 -- the LSP section, then updates the plugins without the review buffer (force=true
 -- applies immediately). The forced check also refreshes the registries, so a
 -- separate :MasonUpdate is not needed.
--- :restart afterwards picks up the new plugin code.
+-- :restart afterwards picks up the new plugin code (0.13 restores the session;
+-- use :restart! to skip that).
 vim.api.nvim_create_user_command("U", function()
 	-- Re-register with the server names added. lspconfig names (e.g. lua_ls,
 	-- cmake) map to Mason package names via the plugin's built-in
