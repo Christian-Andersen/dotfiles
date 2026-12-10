@@ -1202,7 +1202,7 @@ local function in_cwd(name)
 	if name == "" then
 		return false
 	end
-	local cwd = vim.fs.normalize(vim.uv.cwd())
+	local cwd = vim.fs.normalize(vim.fn.getcwd())
 	local prefix = cwd:sub(-1) == "/" and cwd or cwd .. "/"
 	return vim.startswith(vim.fs.normalize(name), prefix)
 end
