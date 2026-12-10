@@ -101,6 +101,12 @@ vim.keymap.set("n", "<C-k>", "<C-w>k", { desc = "Move to upper window" })
 vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Move to right window" })
 vim.keymap.set("n", "<leader>bl", "<C-^>", { desc = "Go to [l]ast buffer" })
 
+-- <C-l> is window navigation here, which shadows 0.13's default multicursor
+-- clear mapping.
+vim.api.nvim_create_user_command("MClear", function()
+	vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
+end, { desc = "Clear multicursors" })
+
 vim.keymap.set("n", "<leader>y", function()
 	local view = vim.fn.winsaveview()
 	vim.cmd("silent %yank +")
