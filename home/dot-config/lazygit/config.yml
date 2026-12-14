@@ -1,0 +1,3 @@
+# Don't check for updates on startup.
+update:
+  method: never
