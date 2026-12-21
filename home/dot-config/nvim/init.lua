@@ -1,7 +1,7 @@
 -- Neovim 0.13, vim.pack, everything eager (nothing is lazy-loaded).
 -- Load order matters: leader -> ui2 -> pack.add -> plugin setup. blink before
 -- LSP capabilities, mason before mason-lspconfig, colorscheme before lualine,
--- dashboard section before snacks.setup(), diagnostic patch before LSP output.
+-- diagnostic patch before LSP output.
 
 -- [[ BOOTSTRAP ]] ------------------------------------------------------------
 
@@ -26,14 +26,17 @@ vim.filetype.add({
 
 vim.g.have_nerd_font = true
 
--- Floating cmdline. targets = "msg" keeps :w output out of the cmdline/pager
+-- Floating cmdline. default="msg" keeps :w output out of the cmdline/pager
 -- window, where <CR> could drop the cursor into it (neovim/neovim#40282).
+-- On 0.13+ a confirm() question can be published before its prompt, so ui2
+-- routes it as a plain message; "cmd" sends it to the dialog instead
+-- (neovim/neovim#42154, per tiny-cmdline's troubleshooting notes).
 -- The cmdline max height and the message timeout are 'messagesopt' items in
 -- 0.13 (maxheight defaults to 50, timeout to 4000).
 require("vim._core.ui2").enable({
 	enable = true,
 	msg = {
-		targets = "msg",
+		targets = { default = "msg", confirm = "cmd" },
 		dialog = { height = 0.5 },
 		msg = { height = 0.5 },
 		pager = { height = 0.5 },
@@ -460,11 +463,6 @@ require("tiny-cmdline").setup({
 
 -- [[ SNACKS ]] ---------------------------------------------------------------
 
--- Dashboard "Recent" by frecency. WHY custom: the stock recent_files section walks
--- vim.v.oldfiles in MRU order and has no frecency option; picker.matcher.frecency
--- only re-ranks picker matches. This reuses snacks' own filtered file list and
--- changes only the ordering. Must be registered before setup(): sections are
--- resolved by name at render time. `.new()` also installs the BufWinEnter tracker.
 local Snacks = require("snacks")
 
 -- Projects root, mirroring the fish `cl` abbreviation: $XDG_PROJECTS_DIR when
@@ -567,76 +565,7 @@ local function pick_project()
 	})
 end
 
-Snacks.dashboard.sections.frecency_recent = function(opts)
-	local limit = opts.limit or 5
-	local root = opts.cwd and vim.fs.normalize(opts.cwd == true and vim.fn.getcwd() or opts.cwd) or nil
-	local oldfiles_opts = root and { filter = { [root] = true } } or nil
-
-	return function()
-		local frecency = require("snacks.picker.core.frecency").new()
-		local files = {}
-		for file in Snacks.dashboard.oldfiles(oldfiles_opts) do
-			if not opts.filter or opts.filter(file) then
-				local i = #files + 1
-				files[i] = {
-					file = file,
-					i = i, -- shada position, tiebreak below
-					-- recent = true is required: without it untracked files score 0
-					-- on a fresh install and the order degrades to plain MRU.
-					---@diagnostic disable-next-line: missing-fields
-					score = frecency:get({ file = file, recent = true }),
-				}
-			end
-		end
-		table.sort(files, function(a, b)
-			if a.score == b.score then
-				return a.i < b.i
-			end
-			return a.score > b.score
-		end)
-
-		local ret = {} ---@type snacks.dashboard.Section
-		for i = 1, math.min(limit, #files) do
-			local file = files[i].file
-			ret[i] = {
-				file = file,
-				icon = "file",
-				action = ":e " .. vim.fn.fnameescape(file),
-				autokey = true, -- keeps the 1-0 dashboard bindings working
-			}
-		end
-		return ret
-	end
-end
-
 require("snacks").setup({
-	-- The stock dashboard ships a `startup` section that requires lazy.nvim.
-	dashboard = {
-		-- preset.keys REPLACES the stock menu (it is not additive), so the
-		-- entries below are the stock ones that can actually render. Session is
-		-- omitted (no session manager) and Lazy too (no lazy.nvim).
-		preset = {
-			keys = {
-				{ icon = " ", key = "f", desc = "Find File", action = ":lua Snacks.dashboard.pick('files')" },
-				{ icon = " ", key = "p", desc = "Projects", action = pick_project },
-				{ icon = " ", key = "n", desc = "New File", action = ":ene | startinsert" },
-				{ icon = " ", key = "g", desc = "Find Text", action = ":lua Snacks.dashboard.pick('live_grep')" },
-				{ icon = " ", key = "r", desc = "Recent Files", action = ":lua Snacks.dashboard.pick('oldfiles')" },
-				{
-					icon = " ",
-					key = "c",
-					desc = "Config",
-					action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})",
-				},
-				{ icon = " ", key = "q", desc = "Quit", action = ":qa" },
-			},
-		},
-		sections = {
-			{ section = "header" },
-			{ section = "keys", gap = 1, padding = 1 },
-			{ section = "frecency_recent", cwd = true, limit = 10, title = "Recent", pane = 2 },
-		},
-	},
 	bigfile = { enabled = true },
 	explorer = { enabled = true },
 	indent = { enabled = true },
@@ -1067,29 +996,157 @@ for _, key in ipairs(snacks_keys) do
 	vim.keymap.set(mode, key[1], key[2], { desc = key.desc, nowait = key.nowait })
 end
 
--- [[ JUST ]] -----------------------------------------------------------------
+-- [[ SHARED TERMINAL / JUST ]] -----------------------------------------------
+-- One persistent terminal shared by every `just` recipe and by <A-t>. It lives
+-- in a bottom split so command output (errors included) stays visible while the
+-- code above stays editable. The terminal runs your shell, so the fish `just`
+-- abbrs (r, c, t, ...) work in it too.
 
--- Starts in Normal mode so output can be yanked; <Esc><Esc> leaves (snacks
--- terminal convention). The t-mode map is buffer-local.
-local function just_term(recipe)
-	vim.cmd("terminal just" .. (recipe and recipe ~= "" and " " .. recipe or ""))
-	vim.cmd("stopinsert")
-	vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { buf = vim.api.nvim_get_current_buf() })
+local term_buf = nil ---@type integer?
+local term_win = nil ---@type integer?
+
+local function term_height()
+	return math.max(10, math.floor(vim.o.lines * 0.3))
 end
+
+-- Open a terminal in `win` if it is usable, otherwise in a new bottom split.
+-- :terminal replaces the current window's buffer, so this also recovers a
+-- window whose shell has exited without ever trying to close the last window.
+local function open_terminal_in(win)
+	if win and vim.api.nvim_win_is_valid(win) then
+		vim.api.nvim_set_current_win(win)
+	else
+		vim.cmd("botright split")
+		win = vim.api.nvim_get_current_win()
+	end
+	vim.cmd("terminal")
+	local buf = vim.api.nvim_get_current_buf()
+	vim.api.nvim_win_set_height(win, term_height())
+	vim.cmd("stopinsert")
+	-- Leave terminal mode; normal mode lets output be yanked.
+	vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { buf = buf, desc = "Leave terminal mode" })
+	return buf, win
+end
+
+local function create_terminal()
+	return open_terminal_in(nil)
+end
+
+local function term_alive()
+	if not (term_buf and vim.api.nvim_buf_is_valid(term_buf)) then
+		return false
+	end
+	local chan = vim.b[term_buf].terminal_job_id
+	if not chan then
+		return false
+	end
+	-- job_status() is absent in this build. The channel lingers briefly after
+	-- the shell exits, with exitcode set and no pty; only exitcode -1 is live.
+	local info = vim.api.nvim_get_chan_info(chan)
+	return info ~= nil and info.id ~= nil and info.exitcode == -1
+end
+
+local function ensure_buf()
+	if term_alive() then
+		return term_buf
+	end
+	-- Stale terminal: reuse its window (never close the last window).
+	term_buf, term_win = open_terminal_in(term_win)
+	return term_buf
+end
+
+local function show_terminal(focus)
+	local buf = ensure_buf()
+	if not (term_win and vim.api.nvim_win_is_valid(term_win)) then
+		vim.cmd("botright split")
+		term_win = vim.api.nvim_get_current_win()
+		vim.api.nvim_win_set_buf(term_win, buf)
+		vim.api.nvim_win_set_height(term_win, term_height())
+	end
+	-- Keep the newest output in view when reusing a hidden terminal.
+	vim.api.nvim_win_call(term_win, function()
+		vim.cmd("normal! G")
+	end)
+	if focus then
+		vim.api.nvim_set_current_win(term_win)
+		vim.cmd("startinsert")
+	end
+end
+
+-- Remember the editor window we jumped from so <A-t> can return there.
+local term_prev_win = nil ---@type integer?
+
+local function focus_terminal()
+	local cur = vim.api.nvim_get_current_win()
+	if cur ~= term_win then
+		term_prev_win = cur
+	end
+	show_terminal(false)
+	vim.api.nvim_set_current_win(term_win)
+	vim.cmd("startinsert")
+end
+
+local function unfocus_terminal()
+	vim.cmd("stopinsert")
+	local target = term_prev_win
+	if not (target and vim.api.nvim_win_is_valid(target) and target ~= term_win) then
+		for _, win in ipairs(vim.api.nvim_list_wins()) do
+			if win ~= term_win then
+				target = win
+				break
+			end
+		end
+	end
+	if target and vim.api.nvim_win_is_valid(target) then
+		vim.api.nvim_set_current_win(target)
+	end
+end
+
+-- <A-t> moves focus in and out of the terminal; the split stays on screen so
+-- command output is still visible while editing. Close it with <A-x>/<C-w>c.
+local function toggle_terminal()
+	if term_win and vim.api.nvim_win_is_valid(term_win)
+		and vim.api.nvim_get_current_win() == term_win then
+		unfocus_terminal()
+	else
+		focus_terminal()
+	end
+end
+
+-- Send a `just` recipe to the shared terminal, then put focus back in the
+-- editor so output can be read while still editing.
+local function run_just(recipe)
+	local src = vim.api.nvim_get_current_win()
+	show_terminal(false)
+	local cmd = "just" .. ((recipe and recipe ~= "") and (" " .. recipe) or "")
+	vim.api.nvim_chan_send(vim.b[term_buf].terminal_job_id, cmd .. "\n")
+	if vim.api.nvim_win_is_valid(src) then
+		vim.api.nvim_set_current_win(src)
+	end
+end
+
+-- Jump into / out of the terminal with one chord (free since the zellij tab
+-- mode was dropped). The split stays visible; <A-x>/<C-w>c closes it.
+vim.keymap.set("n", "<A-t>", toggle_terminal, { desc = "Jump into terminal" })
+vim.keymap.set("t", "<A-t>", function()
+	vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-\\><C-n>", true, false, true), "n", false)
+	unfocus_terminal()
+end, { desc = "Jump out of terminal" })
+
 vim.keymap.set("n", "<leader>jj", function()
-	just_term()
+	run_just("")
 end, { desc = "[j]ust (default recipe)" })
 vim.keymap.set("n", "<leader>jr", function()
-	just_term("run")
+	run_just("run")
 end, { desc = "[j]ust [r]un" })
 vim.keymap.set("n", "<leader>jc", function()
-	just_term("check")
+	run_just("check")
 end, { desc = "[j]ust [c]heck" })
 vim.keymap.set("n", "<leader>jt", function()
-	just_term("test")
+	run_just("test")
 end, { desc = "[j]ust [t]est" })
 vim.keymap.set("n", "<leader>ji", function()
-	just_term("ci")
+	run_just("ci")
 end, { desc = "[j]ust c[i]" })
 
 -- [[ MARKDOWN ]] -------------------------------------------------------------
@@ -1907,3 +1964,28 @@ if vim.g.neovide then
 	vim.g.neovide_cursor_trail_size = 0.4
 	vim.g.neovide_cursor_vfx_mode = "pixiedust"
 end
+
+-- [[ ZELLIJ-STYLE KEYBINDS ]] ------------------------------------------------
+-- Alt-based window/tab navigation mirroring the `shared` layer of zellij's
+-- config.kdl. Existing <C-h/j/k/l> maps remain as aliases.
+for key, dir in pairs({ h = "h", j = "j", k = "k", l = "l" }) do
+	vim.keymap.set("n", "<A-" .. key .. ">", "<C-w>" .. dir,
+		{ desc = "Move to " .. ({ h = "left", j = "lower", k = "upper", l = "right" })[key] .. " window" })
+end
+
+vim.keymap.set("n", "<A-x>", "<C-w>c", { desc = "Close focused window" })
+vim.keymap.set("n", "<A-n>", "<C-w>v", { desc = "New pane right (vsplit)" })
+vim.keymap.set("n", "<A-b>", "<C-w>s", { desc = "New pane down (split)" })
+vim.keymap.set("n", "<A-w>", "<cmd>tabnew<CR>", { desc = "New tab" })
+vim.keymap.set("n", "<A-q>", "<cmd>tabprevious<CR>", { desc = "Previous tab" })
+vim.keymap.set("n", "<A-e>", "<cmd>tabnext<CR>", { desc = "Next tab" })
+
+for i = 1, 9 do
+	vim.keymap.set("n", "<A-" .. i .. ">", "<cmd>tabn " .. i .. "<CR>", { desc = "Go to tab " .. i })
+end
+
+-- zellij's Alt+f is ToggleFocusFullscreen. Snacks' zoom is a full-width/height
+-- float that toggles off again, and it works in every frontend, not just Neovide.
+vim.keymap.set("n", "<A-f>", function()
+	Snacks.zen.zoom()
+end, { desc = "Toggle fullscreen (zoom window)" })
