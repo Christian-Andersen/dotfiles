@@ -28,6 +28,7 @@
         man-db \
         mermaid-cli \
         neovim \
+        noto-fonts-emoji \
         npm \
         parallel \
         pnpm \
