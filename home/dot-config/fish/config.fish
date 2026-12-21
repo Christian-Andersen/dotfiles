@@ -271,6 +271,33 @@ function notme --description "Find all files (including hidden/ignored) not owne
     fd -H -I --owner "!"(id -un)":!"(id -gn) $argv
 end
 
+function nvim-update --description "Fetch master, clean build, compile, and install nvim to ~/.local/bin/nvim"
+    set -l nvim_dir "$HOME/dotfiles/neovim"
+    set -l prefix "$HOME/.local/opt/nvim"
+    set -l bin_link "$HOME/.local/bin/nvim"
+
+    if not test -d "$nvim_dir"
+        echo "Neovim submodule not found at $nvim_dir" >&2
+        return 1
+    end
+
+    mkdir -p "$prefix" (dirname "$bin_link")
+
+    pushd "$nvim_dir" || return 1
+
+    git fetch origin master && git checkout --detach origin/master
+    and make distclean
+    and make CMAKE_BUILD_TYPE=Release \
+        CMAKE_INSTALL_PREFIX="$prefix" \
+        CMAKE_EXTRA_FLAGS="-DCMAKE_C_FLAGS='-O3 -march=native -flto'"
+    and make CMAKE_INSTALL_PREFIX="$prefix" install
+    and ln -sf "$prefix/bin/nvim" "$bin_link"
+
+    set -l rc $status
+    popd
+    return $rc
+end
+
 function b
     set tmp (mktemp -t "yazi-cwd.XXXXXX")
     command yazi $argv --cwd-file="$tmp"
