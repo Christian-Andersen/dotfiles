@@ -1006,7 +1006,7 @@ local term_buf = nil ---@type integer?
 local term_win = nil ---@type integer?
 
 local function term_height()
-	return math.max(10, math.floor(vim.o.lines * 0.3))
+	return math.max(10, math.floor(vim.o.lines * 0.5))
 end
 
 -- Open a terminal in `win` if it is usable, otherwise in a new bottom split.
@@ -1914,8 +1914,9 @@ if vim.g.neovide then
 	vim.g.neovide_padding_left = 20
 	vim.g.neovide_padding_right = 20
 
-	-- Permanent baseline: font and padding render at 1.5x.
-	vim.g.neovide_scale_factor = 1.5
+	-- Permanent baseline: font and padding render at 1.4x (one step down from
+	-- the old 1.5x). guifont stays unset, so the default font chain applies.
+	vim.g.neovide_scale_factor = 1.4
 	local neovide_initial_scale = vim.g.neovide_scale_factor
 
 	-- Neovide has no built-in font zoom (unlike a terminal's Ctrl+=), so bind it
