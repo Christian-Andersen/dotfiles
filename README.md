@@ -11,6 +11,8 @@
         btop \
         cargo-audit \
         chromium \
+        cmake \
+        curl \
         eza \
         fd \
         fish \
@@ -28,6 +30,7 @@
         man-db \
         mermaid-cli \
         neovim \
+        ninja \
         noto-fonts-emoji \
         nushell \
         npm \
