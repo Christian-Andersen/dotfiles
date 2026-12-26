@@ -25,6 +25,7 @@
         just \
         lazydocker \
         lazygit \
+        libghostty-vt \
         lldb \
         luarocks \
         man-db \
