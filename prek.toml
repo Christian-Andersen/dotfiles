@@ -1,0 +1,16 @@
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "shellcheck", name = "shellcheck", entry = "shellcheck --shell=bash", language = "system", files = '^home/dot-local/bin/', types = ["file"] },
+]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-executables-have-shebangs", files = '^home/dot-local/bin/' },
+  { id = "check-shebang-scripts-are-executable", files = '^home/dot-local/bin/' },
+  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], files = '^(home/dot-(config|local)/|README\.md$|prek\.toml$)' },
+  { id = "end-of-file-fixer", files = '^(home/dot-(config|local)/|README\.md$|prek\.toml$)' },
+  { id = "mixed-line-ending", args = ["--fix=lf"], files = '^(home/dot-(config|local)/|README\.md$|prek\.toml$)' },
+  { id = "check-merge-conflict" },
+]

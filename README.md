@@ -29,6 +29,7 @@
         mermaid-cli \
         neovim \
         noto-fonts-emoji \
+        nushell \
         npm \
         parallel \
         pnpm \
@@ -36,6 +37,7 @@
         python-pip \
         ripgrep \
         rustup \
+        shellcheck \
         starship \
         stow \
         sudo \
@@ -55,4 +57,8 @@
     rustup default stable
     rustup component add rust-src clippy rustfmt
     mkdir -p ~/.config/fish
-    stow --dotfiles --target "$HOME" home
+    # --no-folding keeps ~/.config and ~/.local/bin as real directories with
+    # per-file symlinks, so local tools (uv, fish functions, nvim) don't write
+    # into the repo on a fresh machine.
+    stow --dotfiles --no-folding --target "$HOME" home
+    # Lint the shared scripts: prek -c prek.toml run -a
