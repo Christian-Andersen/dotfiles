@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Unique zellij session name for a project path.
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "Usage: project-session-name <dir>" >&2
+    exit 1
+fi
+
+root="${XDG_PROJECTS_DIR:-$HOME/c}"
+rel="${1#"$root"/}"
+printf '%s\n' "$rel" | sed -E 's/[^A-Za-z0-9_.-]/-/g' | sed -E 's/^-+|-+$//g'

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# List git repos in the projects directory, from any cwd.
+set -euo pipefail
+
+root="${XDG_PROJECTS_DIR:-$HOME/c}"
+shopt -s nullglob
+for dir in "$root"/*/; do
+    if [[ -e "${dir}.git" ]]; then
+        (cd "$dir" && pwd -P)
+    fi
+done

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Fetch and list project repos that are un-synced or lack a remote (the -j 8 caps concurrent fetches).
+set -euo pipefail
+
+echo "Fetching remotes and checking status..."
+dirs="$(projects)"
+if [[ -z "$dirs" ]]; then
+    exit 0
+fi
+printf '%s\n' "$dirs" | parallel -j 8 'git-repo-status {}'

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Copy or append language-specific config boilerplate to current directory.
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "Error: Please specify a language (e.g., bp python)" >&2
+    exit 1
+fi
+
+lang=$1
+root_dir="$HOME/dotfiles/boilerplate"
+source_dir="$root_dir/$lang"
+if [[ ! -d "$source_dir" ]]; then
+    echo "Error: No configuration directory found at $source_dir" >&2
+    exit 1
+fi
+
+apply_dir() {
+    local dir=$1 source_file filename
+    shopt -s nullglob dotglob
+    for source_file in "$dir"/*; do
+        [[ -f "$source_file" ]] || continue
+        filename="$(basename "$source_file")"
+        if [[ ! -e "./$filename" ]]; then
+            cp "$source_file" "./$filename"
+            echo " -> Created ./$filename"
+        else
+            cat "$source_file" >> "./$filename"
+            echo " -> Appended to ./$filename"
+        fi
+    done
+}
+
+echo "Applying boilerplate for: $lang..."
+apply_dir "$root_dir"
+apply_dir "$source_dir"
+echo "Done!"

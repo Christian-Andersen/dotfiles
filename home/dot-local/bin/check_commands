@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Check that all the commands I need are installed.
+set -euo pipefail
+
+commands_to_check=(
+    nvim eza fd fzf bat uv uvx zoxide starship lazygit git lazydocker
+    prek just btop xdg-open zellij tldr python3 curl rg openssl hyperfine
+    yazi gcc stow parallel
+)
+
+for cmd in "${commands_to_check[@]}"; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        printf '**✗ FAILURE**: Command '\''%s'\'' NOT found in your %s.\n' "$cmd" "\$PATH"
+    fi
+done

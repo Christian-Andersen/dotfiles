@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Get git repo status relative to its upstream.
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "Usage: git-repo-status <repo>" >&2
+    exit 1
+fi
+
+clean=$1
+dir="$clean/"
+git -C "$dir" fetch --quiet --all 2>/dev/null || true
+
+remotes="$(git -C "$dir" remote 2>/dev/null || true)"
+if [[ -z "$remotes" ]]; then
+    printf '%-30s \033[33m%s\033[0m\n' "$clean" "⚠️  NO REMOTE"
+    exit 0
+fi
+
+upstream="$(git -C "$dir" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)"
+if [[ -z "$upstream" ]]; then
+    printf '%-30s \033[33m%s\033[0m\n' "$clean" "⚠️  NO UPSTREAM TRACKING"
+    exit 0
+fi
+
+counts="$(git -C "$dir" rev-list --left-right --count 'HEAD...@{u}' 2>/dev/null || true)"
+if [[ -n "$counts" ]]; then
+    read -r ahead behind <<< "$counts"
+    if (( ahead > 0 && behind > 0 )); then
+        printf '%-30s \033[31m%s\033[0m\n' "$clean" "⇕ DIVERGED (+$ahead / -$behind)"
+    elif (( ahead > 0 )); then
+        printf '%-30s \033[36m%s\033[0m\n' "$clean" "↑ AHEAD (+$ahead unpushed)"
+    elif (( behind > 0 )); then
+        printf '%-30s \033[35m%s\033[0m\n' "$clean" "↓ BEHIND (-$behind unpulled)"
+    fi
+fi

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Update by automatically checking for different package managers.
+set -euo pipefail
+
+if command -v paru >/dev/null 2>&1; then
+    paru -Syu --noconfirm
+elif command -v yay >/dev/null 2>&1; then
+    yay -Syu --noconfirm
+elif command -v pacman >/dev/null 2>&1; then
+    sudo pacman -Syu --noconfirm
+    mapfile -t orphans < <(pacman -Qtdq 2>/dev/null || true)
+    if (( ${#orphans[@]} > 0 )); then
+        sudo pacman -Rns --noconfirm "${orphans[@]}"
+    fi
+elif command -v apt >/dev/null 2>&1; then
+    sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y
+fi
+
+if command -v rustup >/dev/null 2>&1; then
+    rustup update
+fi

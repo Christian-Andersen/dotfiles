@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Audited rm -rf replacement for a repo checkout: refuses anything unsaved,
+# interactive git clean, then removes.
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "Usage: remove-project <path>" >&2
+    exit 1
+fi
+
+target="$(realpath -- "$1" 2>/dev/null || true)"
+if [[ -z "$target" || ! -d "$target" ]]; then
+    echo "Error: '$1' is not a directory." >&2
+    exit 1
+fi
+if [[ ! -e "$target/.git" ]]; then
+    echo "Error: '$target' has no .git here - refusing to remove a non-repo." >&2
+    exit 1
+fi
+
+root="$(realpath -m "${XDG_PROJECTS_DIR:-$HOME/c}")"
+if [[ "$(dirname "$target")" != "$root" ]]; then
+    echo "Error: '$target' is not directly under $root." >&2
+    exit 1
+fi
+
+# Everything below refuses on any sign of unsaved data. A remote and an
+# upstream branch must exist so "backed up" is provable at all.
+mapfile -t remotes < <(git -C "$target" remote)
+if (( ${#remotes[@]} == 0 )); then
+    echo "Error: no remote - nothing proves this checkout is backed up." >&2
+    exit 1
+fi
+if [[ -z "$(git -C "$target" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)" ]]; then
+    echo "Error: no upstream tracking branch." >&2
+    exit 1
+fi
+
+# Linked worktrees counting this repo
+wt_count="$(git -C "$target" worktree list --porcelain | grep -c '^worktree ' || true)"
+if [[ -d "$target/.git" ]] && (( wt_count > 1 )); then
+    echo "Error: sibling worktrees reference this repo - remove them first." >&2
+    exit 1
+fi
+
+# Uncommitted changes to tracked files (untracked/ignored are handled by
+# the interactive git clean below, not refused here)
+dirty="$(git -C "$target" status --porcelain --untracked-files=no | wc -l)"
+if (( dirty != 0 )); then
+    echo "Error: $dirty tracked file(s) with uncommitted changes." >&2
+    exit 1
+fi
+
+# Stashes
+if [[ -n "$(git -C "$target" stash list)" ]]; then
+    echo "Error: stash list is not empty." >&2
+    exit 1
+fi
+
+# Commits unreachable from any remote ref, across all local branches.
+# Squash-merged branches show up here as false positives - eyeball the
+# sample and handle by hand if that's the case.
+local_count="$(git -C "$target" rev-list --branches --not --remotes 2>/dev/null | wc -l)"
+if (( local_count > 0 )); then
+    echo "Error: $local_count local-only commit(s) - not on any remote:" >&2
+    git -C "$target" log --branches --not --remotes --oneline | head -5 >&2
+    exit 1
+fi
+
+# Tags whose targets only exist locally
+mapfile -t tags < <(git -C "$target" tag)
+if (( ${#tags[@]} > 0 )); then
+    rtags=()
+    for r in "${remotes[@]}"; do
+        while IFS= read -r line; do
+            [[ "$line" == *'^{}' ]] && continue
+            rtags+=("${line##*refs/tags/}")
+        done < <(git -C "$target" ls-remote --tags "$r")
+    done
+    for t in "${tags[@]}"; do
+        found=0
+        for rt in "${rtags[@]}"; do
+            if [[ "$t" == "$rt" ]]; then
+                found=1
+                break
+            fi
+        done
+        if (( found == 0 )); then
+            echo "Error: tag '$t' is not on any remote." >&2
+            exit 1
+        fi
+    done
+fi
+
+# Submodules (their content may be nowhere else)
+if [[ -n "$(git -C "$target" submodule status 2>/dev/null)" ]]; then
+    echo "Error: submodules present - their content is not proven safe." >&2
+    exit 1
+fi
+
+# Nested git repos (vendored checkouts): creation histories not pushed to
+# any remote, and git's clean dry-run silently skips them
+mapfile -t inner_gits < <(find "$target" -mindepth 2 -name .git | head -5)
+if (( ${#inner_gits[@]} > 0 )); then
+    echo "Error: nested git repository(ies) inside:" >&2
+    printf '%s\n' "${inner_gits[@]}" >&2
+    exit 1
+fi
+
+# Audit passed. git clean interactively is the confirmation layer; only if
+# it empties the worktree (ignored files included) does the rm happen.
+cd "$target"
+git clean -dxi
+# The gate is two-source conservative: git's clean dry-run lists plain
+# untracked/ignored leftovers, git status catches nested-repo skips too.
+leftover="$(git clean -xdn)"
+status_left="$(git status --porcelain --ignored)"
+if [[ -n "$leftover" || -n "$status_left" ]]; then
+    echo "Error: refused to remove - worktree is not empty:" >&2
+    printf '%s\n%s\n' "$leftover" "$status_left" >&2
+    exit 1
+fi
+
+echo "Removing $target ..."
+rm -rf -- "$target"
+echo "Removed."

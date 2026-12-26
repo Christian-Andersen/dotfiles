@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Open in file explorer.
+set -euo pipefail
+
+target="${1:-.}"
+if command -v explorer.exe >/dev/null 2>&1; then
+    if command -v wslpath >/dev/null 2>&1; then
+        exec explorer.exe "$(wslpath -w "$target")"
+    fi
+    exec explorer.exe "$target"
+fi
+exec xdg-open "$target"

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# List a directory or cat a file.
+set -euo pipefail
+
+targets=("$@")
+if (( ${#targets[@]} == 0 )); then
+    targets=(".")
+fi
+
+rc=0
+for target in "${targets[@]}"; do
+    if [[ -d "$target" ]]; then
+        eza --long --header --group --git "$target"
+    elif [[ -f "$target" ]]; then
+        bat "$target"
+    else
+        printf '\nError: '\''%s'\'' is neither a file nor a directory, or it does not exist.\n' "$target" >&2
+        rc=1
+    fi
+done
+exit "$rc"

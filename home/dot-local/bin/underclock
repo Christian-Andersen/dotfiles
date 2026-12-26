@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Lock GPU clocks and power limit for llama.cpp, or reset.
+set -euo pipefail
+
+min_clk=300
+max_clk=1350
+power_w=200
+
+case "${1:-}" in
+    reset | off | default)
+        sudo nvidia-smi -rgc
+        sudo nvidia-smi -pl 350
+        ;;
+    "")
+        sudo nvidia-smi -lgc "$min_clk,$max_clk"
+        sudo nvidia-smi -pl "$power_w"
+        ;;
+    *)
+        max_clk=$1
+        if [[ $# -ge 2 ]]; then
+            power_w=$2
+        fi
+        sudo nvidia-smi -lgc "$min_clk,$max_clk"
+        sudo nvidia-smi -pl "$power_w"
+        ;;
+esac

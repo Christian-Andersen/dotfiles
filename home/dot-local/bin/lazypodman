@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Run lazydocker against the rootless podman socket.
+set -euo pipefail
+
+export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-}/podman/podman.sock"
+exec lazydocker "$@"

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Resolve the projects directory.
+set -euo pipefail
+
+if [[ -n "${XDG_PROJECTS_DIR:-}" ]]; then
+    printf '%s\n' "$XDG_PROJECTS_DIR"
+else
+    printf '%s\n' "$HOME/c"
+fi

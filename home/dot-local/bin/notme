@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Find all files (including hidden/ignored) not owned by current user or group.
+set -euo pipefail
+
+exec fd -H -I --owner "!$(id -un):!$(id -gn)" "$@"

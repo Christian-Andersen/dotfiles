@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Open a Google search in the browser; --ai targets Google AI mode.
+set -euo pipefail
+
+ai=0
+if [[ "${1:-}" == "--ai" ]]; then
+    ai=1
+    shift
+fi
+
+if [[ $# -eq 0 ]]; then
+    echo "Usage: google-search [--ai] <query...>" >&2
+    exit 1
+fi
+
+encoded="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$*")"
+if (( ai )); then
+    exec xdg-open "https://www.google.com/search?udm=50&q=$encoded"
+fi
+exec xdg-open "https://www.google.com/search?q=$encoded"
