@@ -1126,10 +1126,24 @@ local function run_just(recipe)
 end
 
 -- Jump into / out of the terminal with one chord (free since the zellij tab
--- mode was dropped). The split stays visible; <A-x>/<C-w>c closes it.
-vim.keymap.set("n", "<A-t>", toggle_terminal, { desc = "Jump into terminal" })
+-- mode was dropped). The split stays visible; <A-x>/<C-w>c closes it. Insert
+-- and Visual leave their mode first, so <A-t> behaves like the other global
+-- Alt chords below instead of being Normal/Terminal-only.
+local function alt_leave_mode()
+	local mode = vim.api.nvim_get_mode().mode
+	if mode == "i" or mode == "ic" or mode == "ix" then
+		vim.cmd("stopinsert")
+	elseif mode == "v" or mode == "V" or mode == "\22" then
+		vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "x", false)
+	end
+end
+
+vim.keymap.set({ "n", "i", "v" }, "<A-t>", function()
+	alt_leave_mode()
+	toggle_terminal()
+end, { desc = "Jump into terminal" })
 vim.keymap.set("t", "<A-t>", function()
-	vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-\\><C-n>", true, false, true), "n", false)
+	vim.cmd("stopinsert")
 	unfocus_terminal()
 end, { desc = "Jump out of terminal" })
 
@@ -1969,24 +1983,41 @@ end
 -- [[ ZELLIJ-STYLE KEYBINDS ]] ------------------------------------------------
 -- Alt-based window/tab navigation mirroring the `shared` layer of zellij's
 -- config.kdl. Existing <C-h/j/k/l> maps remain as aliases.
-for key, dir in pairs({ h = "h", j = "j", k = "k", l = "l" }) do
-	vim.keymap.set("n", "<A-" .. key .. ">", "<C-w>" .. dir,
-		{ desc = "Move to " .. ({ h = "left", j = "lower", k = "upper", l = "right" })[key] .. " window" })
+--
+-- Global: the same chord works in Normal, Visual, Insert and Terminal mode.
+-- Terminal/Insert must leave their mode first (<C-\><C-n>), Visual must drop
+-- any pending selection (<Esc>), or the window command would be swallowed.
+-- Command-line is excluded: the only way to run a Normal command from there
+-- is <C-\><C-n>, which aborts the command being typed.
+local alt_modes = {
+	{ "n", "" },
+	{ "v", "<Esc>" },
+	{ "i", "<C-\\><C-n>" },
+	{ "t", "<C-\\><C-n>" },
+}
+
+local function alt_map(key, rhs, desc)
+	for _, m in ipairs(alt_modes) do
+		vim.keymap.set(m[1], "<A-" .. key .. ">", m[2] .. rhs, { desc = desc })
+	end
 end
 
-vim.keymap.set("n", "<A-x>", "<C-w>c", { desc = "Close focused window" })
-vim.keymap.set("n", "<A-n>", "<C-w>v", { desc = "New pane right (vsplit)" })
-vim.keymap.set("n", "<A-b>", "<C-w>s", { desc = "New pane down (split)" })
-vim.keymap.set("n", "<A-w>", "<cmd>tabnew<CR>", { desc = "New tab" })
-vim.keymap.set("n", "<A-q>", "<cmd>tabprevious<CR>", { desc = "Previous tab" })
-vim.keymap.set("n", "<A-e>", "<cmd>tabnext<CR>", { desc = "Next tab" })
+for key, dir in pairs({ h = "h", j = "j", k = "k", l = "l" }) do
+	alt_map(key, "<C-w>" .. dir,
+		"Move to " .. ({ h = "left", j = "lower", k = "upper", l = "right" })[key] .. " window")
+end
+
+alt_map("x", "<C-w>c", "Close focused window")
+alt_map("n", "<C-w>v", "New pane right (vsplit)")
+alt_map("b", "<C-w>s", "New pane down (split)")
+alt_map("w", "<cmd>tabnew<CR>", "New tab")
+alt_map("q", "<cmd>tabprevious<CR>", "Previous tab")
+alt_map("e", "<cmd>tabnext<CR>", "Next tab")
 
 for i = 1, 9 do
-	vim.keymap.set("n", "<A-" .. i .. ">", "<cmd>tabn " .. i .. "<CR>", { desc = "Go to tab " .. i })
+	alt_map(tostring(i), "<cmd>tabn " .. i .. "<CR>", "Go to tab " .. i)
 end
 
 -- zellij's Alt+f is ToggleFocusFullscreen. Snacks' zoom is a full-width/height
 -- float that toggles off again, and it works in every frontend, not just Neovide.
-vim.keymap.set("n", "<A-f>", function()
-	Snacks.zen.zoom()
-end, { desc = "Toggle fullscreen (zoom window)" })
+alt_map("f", "<cmd>lua require('snacks').zen.zoom()<CR>", "Toggle fullscreen (zoom window)")
