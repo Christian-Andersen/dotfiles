@@ -13,6 +13,11 @@ show_cheatsheet = false
 
 [output."Dell Inc. AW2725DF 98F2ZZ3"]
 mode = "2560x1440@360"
+position = [0, 0]
+
+[output."LG Electronics LG TV SSCR2 0x01010101"]
+mode = "3840x2160@165"
+position = [-3840, 0]
 
 # ───────────────────────────── Appearance ───────────────────────────────────
 
