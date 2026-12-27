@@ -65,6 +65,4 @@
     # per-file symlinks, so local tools (uv, fish functions, nvim) don't write
     # into the repo on a fresh machine.
     stow --dotfiles --no-folding --target "$HOME" home
-    # Populate the neovim submodule so nvim-update can build from master.
-    git submodule update --init neovim
     # Lint the shared scripts: prek -c prek.toml run -a
