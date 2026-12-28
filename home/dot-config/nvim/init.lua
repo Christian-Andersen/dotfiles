@@ -394,7 +394,7 @@ vim.pack.add({
 
 -- [[ MASON ]] ---------------------------------------------------------------
 
--- taplo is absent on purpose: the taplo LSP package provides the binary conform uses.
+-- The tombi LSP package also provides the `tombi` binary used by conform.
 require("mason").setup()
 
 -- Assigned by the LSP section below. :U adds these to the forced check, because
@@ -1237,8 +1237,8 @@ require("blink.cmp").setup({
 
 -- [[ FORMAT ]] ---------------------------------------------------------------
 
--- markdown goes through the linter in --fix mode; taplo's binary comes from the
--- taplo LSP package, hence the extra args.
+-- markdown goes through the linter in --fix mode; tombi's binary comes from the
+-- tombi LSP package.
 require("conform").setup({
 	notify_on_error = false,
 	formatters_by_ft = {
@@ -1259,15 +1259,10 @@ require("conform").setup({
 		c = { "clang-format" },
 		cpp = { "clang-format" },
 		sql = { "sql_formatter" },
-		toml = { "taplo" },
+		toml = { "tombi" },
 		yaml = { "yamlfmt" },
 		markdown = { "markdownlint-cli2" },
 		proto = { "buf" },
-	},
-	formatters = {
-		taplo = {
-			append_args = { "-o", "array_auto_collapse=false" },
-		},
 	},
 })
 vim.keymap.set({ "n", "v" }, "<leader>f", function()
@@ -1713,7 +1708,7 @@ servers = {
 			enable_build_on_save = true,
 		},
 	},
-	["taplo"] = {},
+	["tombi"] = {},
 	["marksman"] = {},
 	["mesonlsp"] = {},
 	["cmake"] = {},
