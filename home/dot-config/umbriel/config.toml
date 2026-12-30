@@ -36,7 +36,6 @@ numlock_toggle = true
 # ─────────────────────────────── Keybinds ───────────────────────────────────
 
 [keybinds]
-
 # ── Applications and session ──────────────────────────────────────────────────
 "Mod+Return" = "spawn zellij terminal"
 "Mod+Backslash" = "spawn firefox"
