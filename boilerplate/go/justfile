@@ -10,11 +10,11 @@ audit:
 test:
     go test ./...
 
-build *args:
-    go build {{ args }} ./...
+build:
+    go build ./...
 
 ci:
     prek run --all-files
 
-run *args:
-    go run . {{ args }}
+run:
+    go run .

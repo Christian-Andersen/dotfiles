@@ -7,11 +7,11 @@ check:
 test:
     zig build test
 
-build *args:
-    zig build -Doptimize=ReleaseFast {{ args }}
+build:
+    zig build -Doptimize=ReleaseFast
 
 ci:
     prek run --all-files
 
-run *args:
-    zig build run {{ args }}
+run:
+    zig build run

@@ -13,5 +13,5 @@ test:
 ci:
     uv run -- prek run --all-files
 
-run *args:
-    uv run -- main.py {{ args }}
+run:
+    uv run -- main.py

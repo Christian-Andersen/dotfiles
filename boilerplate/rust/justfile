@@ -10,11 +10,11 @@ audit:
 test:
     cargo test --all-targets --all-features
 
-build *args:
-    cargo build --release {{ args }}
+build:
+    cargo build --release
 
 ci:
     prek run --all-files
 
-run *args:
-    cargo run {{ args }}
+run:
+    cargo run
