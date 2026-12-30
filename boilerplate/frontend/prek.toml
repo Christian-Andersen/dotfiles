@@ -21,27 +21,3 @@ name = "tsc"
 language = "system"
 pass_filenames = false
 entry = "pnx --no-install tsc --noEmit"
-
-[[repos.hooks]]
-id = "build"
-name = "build"
-language = "system"
-pass_filenames = false
-groups = ["slow"]
-entry = "npm run build"
-
-[[repos.hooks]]
-id = "audit"
-name = "audit"
-language = "system"
-pass_filenames = false
-groups = ["slow"]
-entry = "npm audit"
-
-[[repos.hooks]]
-id = "test"
-name = "test"
-language = "system"
-pass_filenames = false
-groups = ["slow"]
-entry = "npm test"

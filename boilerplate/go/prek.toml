@@ -14,19 +14,3 @@ name = "go build"
 language = "system"
 pass_filenames = false
 entry = "go build ./..."
-
-[[repos.hooks]]
-id = "audit"
-name = "audit"
-language = "system"
-pass_filenames = false
-groups = ["slow"]
-entry = "govulncheck ./..."
-
-[[repos.hooks]]
-id = "test"
-name = "test"
-language = "system"
-pass_filenames = false
-groups = ["slow"]
-entry = "go test ./..."

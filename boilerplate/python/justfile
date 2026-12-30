@@ -2,13 +2,13 @@ set dotenv-load
 set default-list
 
 check:
-    uv run -- prek run --all-files --no-group slow
+    uv run -- prek run --all-files
 
 audit:
-    uv run -- prek run audit --all-files
+    uv audit
 
 test:
-    uv run -- prek run test --all-files --verbose
+    uv run -- pytest
 
 ci:
     uv run -- prek run --all-files
